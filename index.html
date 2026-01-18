@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marketing Performance Dashboard</title>
+
+  <!-- deps -->
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+
+  <style>
+    .card { border-radius: 0.75rem; }
+    .shadow-soft { box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+    .muted { color: rgba(55,65,81,0.75); }
+    .kpi-pill { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.25); }
+    .chartBox { height: 420px; }
+    @media (max-width: 1024px) { .chartBox { height: 320px; } }
+  </style>
+</head>
+
+<body class="bg-gray-50 font-sans">
+  <div class="max-w-7xl mx-auto p-6">
+
+    <!-- Header -->
+    <div class="bg-white card shadow-soft p-6 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-800 mb-1">Marketing Performance Dashboard</h1>
+          <p class="text-gray-600">Comprehensive analytics and executive insights</p>
+
+          <div class="mt-3 inline-flex items-center px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-sm">
+            <span id="statusDot" class="inline-block w-2 h-2 rounded-full bg-yellow-500 mr-2"></span>
+            <span id="statusText">Idle</span>
+            <span id="sourceMeta" class="ml-2 text-gray-400"></span>
+          </div>
+        </div>
+
+       <div class="flex gap-2 flex-wrap">
+    <div class="flex items-center gap-2">
+    <label for="yearSelect" class="text-sm font-semibold text-gray-700">Year</label>
+    <select id="yearSelect" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+      <option value="2026" selected>2026</option>
+      <option value="2025">2025</option>
+    </select>
+  </div>
+
+  <a id="openSheetLink"
+    href="https://docs.google.com/spreadsheets/d/1QQQ7EUyH-p__4NwpkAOZ5sZvZ_ZaAeSRAJI1qm66s84/edit?gid=0#gid=0"
+    target="_blank"
+    rel="noreferrer"
+    class="px-4 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 font-semibold inline-flex items-center"
+    title="Open Google Sheet"
+  >
+    <i class="fas fa-table mr-2"></i>Open Sheet
+  </a>
+
+  <button id="btnRefresh" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+    <i class="fas fa-sync-alt mr-2"></i>Refresh
+  </button>
+</div>
+
+      </div>
+    </div>
+
+    <!-- Executive Summary -->
+    <div class="bg-gradient-to-r from-blue-600 to-purple-600 card shadow-soft p-6 mb-6 text-white">
+      <h2 class="text-2xl font-bold mb-4"><i class="fas fa-chart-line mr-2"></i>Executive Summary</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="kpi-pill card p-4">
+          <div class="flex items-center">
+            <i class="fas fa-bullhorn text-3xl mr-3"></i>
+            <div>
+              <h3 class="text-lg font-semibold">Total Awareness</h3>
+              <p class="text-2xl font-bold" id="kpiAwareness">—</p>
+              <p class="text-sm opacity-90" id="kpiAwarenessNote">—</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-pill card p-4">
+          <div class="flex items-center">
+            <i class="fas fa-mouse-pointer text-3xl mr-3"></i>
+            <div>
+              <h3 class="text-lg font-semibold">Total Consideration</h3>
+              <p class="text-2xl font-bold" id="kpiConsideration">—</p>
+              <p class="text-sm opacity-90" id="kpiConsiderationNote">—</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-pill card p-4">
+          <div class="flex items-center">
+            <i class="fas fa-flag-checkered text-3xl mr-3"></i>
+            <div>
+              <h3 class="text-lg font-semibold">Total Conversion</h3>
+              <p class="text-2xl font-bold" id="kpiConversion">—</p>
+              <p class="text-sm opacity-90" id="kpiConversionNote">—</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 text-sm opacity-90">
+        <i class="fas fa-clock mr-2"></i><span id="lastUpdated">Last updated: —</span>
+      </div>
+    </div>
+
+    <!-- Monthly Marketing Metrics -->
+    <div class="bg-white card shadow-soft p-6 mb-6">
+      <div class="flex items-start justify-between gap-4 mb-4">
+        <h2 class="text-2xl font-bold text-gray-800"><i class="fas fa-calendar-alt mr-2"></i>Monthly Marketing Metrics</h2>
+        <div class="text-sm text-gray-500">Overall funnel (Awareness → Consideration → Conversion)</div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <div class="text-center text-gray-600 font-semibold mb-2">Monthly Performance Metrics</div>
+          <div class="chartBox">
+            <canvas id="monthlyChart"></canvas>
+          </div>
+        </div>
+
+        <div>
+          <!-- 2 cards per row -->
+          <div id="monthlyCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Channel Performance Analysis -->
+    <div class="bg-white card shadow-soft p-6 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+        <h2 class="text-2xl font-bold text-gray-800"><i class="fas fa-broadcast-tower mr-2"></i>Channel Performance Analysis</h2>
+
+        <div class="flex gap-2 items-center">
+          <div class="text-sm text-gray-600 font-semibold">Filter:</div>
+          <select id="channelFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option value="all">All months</option>
+            <option value="last3" selected>Last 3 months</option>
+          </select>
+          <select id="channelMonth" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option value="">(month)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <div class="text-center text-gray-600 font-semibold mb-2">Conversions by Channel</div>
+          <div class="chartBox">
+            <canvas id="channelDonut"></canvas>
+          </div>
+          <div id="channelLegend" class="mt-3 flex flex-wrap gap-3 text-sm text-gray-600 justify-center"></div>
+        </div>
+
+        <div>
+          <!-- 2 cards per row -->
+          <div id="channelCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Email Funnel Analysis -->
+    <div class="bg-white card shadow-soft p-6 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+        <h2 class="text-2xl font-bold text-gray-800"><i class="fas fa-envelope mr-2"></i>Email Funnel Analysis</h2>
+
+        <div class="flex gap-2 items-center">
+          <div class="text-sm text-gray-600 font-semibold">Filter:</div>
+          <select id="emailFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option value="all">All months</option>
+            <option value="last3" selected>Last 3 months</option>
+          </select>
+          <select id="emailMonth" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <option value="">(month)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <div class="text-center text-gray-600 font-semibold mb-2">Email Campaign Funnel Performance</div>
+          <div class="chartBox">
+            <canvas id="emailChart"></canvas>
+          </div>
+        </div>
+
+        <div>
+          <!-- 2 cards per row -->
+          <div id="emailCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clinic Enrollment Growth -->
+    <div class="bg-white card shadow-soft p-6 mb-6">
+      <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-clinic-medical mr-2"></i>Clinic Enrollment Growth</h2>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <div class="text-sm text-gray-500 mb-2" id="enrollMeta">—</div>
+          <div class="chartBox">
+            <canvas id="enrollChart"></canvas>
+          </div>
+        </div>
+
+        <div>
+          <div class="bg-blue-50 border border-blue-200 card p-4 mb-4">
+            <h3 class="font-semibold text-blue-800"><i class="fas fa-seedling mr-2"></i>Growth Summary</h3>
+            <div class="mt-2 text-sm text-blue-700 leading-relaxed" id="growthSummary">—</div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+              <thead>
+                <tr class="bg-gray-100 text-gray-600 text-sm">
+                  <th class="text-left py-2 px-3 font-semibold">Date</th>
+                  <th class="text-right py-2 px-3 font-semibold">Clinics</th>
+                  <th class="text-right py-2 px-3 font-semibold">Growth vs start</th>
+                </tr>
+              </thead>
+              <tbody id="enrollBody" class="text-gray-700 text-sm">
+                <tr><td class="py-2 px-3" colspan="3">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-3 text-xs text-gray-500 break-all">
+            Data source: <span id="enrollLinkText"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="bg-gray-800 text-white card p-6">
+      <div class="text-center">
+        <p class="text-sm">Marketing Performance Dashboard • Generated: <span id="currentDate"></span></p>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  // ===== Your CSV endpoints =====
+  const DASHBOARDS = {
+    "2026": {
+      sheetUrl: "https://docs.google.com/spreadsheets/d/1QQQ7EUyH-p__4NwpkAOZ5sZvZ_ZaAeSRAJI1qm66s84/edit?gid=0#gid=0",
+      csv: {
+
+    overallFunnel: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuViZL5B9A9uZ7sed1x5608ukfr6Inh3gxKD9j3J7oaTZuR0mRG2promp80jIHZ-20WUzLcy-IjYWw/pub?gid=191106215&single=true&output=csv",
+    channel:      "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuViZL5B9A9uZ7sed1x5608ukfr6Inh3gxKD9j3J7oaTZuR0mRG2promp80jIHZ-20WUzLcy-IjYWw/pub?gid=533974025&single=true&output=csv",
+    email:        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuViZL5B9A9uZ7sed1x5608ukfr6Inh3gxKD9j3J7oaTZuR0mRG2promp80jIHZ-20WUzLcy-IjYWw/pub?gid=1861288170&single=true&output=csv",
+    enrollment:   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuViZL5B9A9uZ7sed1x5608ukfr6Inh3gxKD9j3J7oaTZuR0mRG2promp80jIHZ-20WUzLcy-IjYWw/pub?gid=0&single=true&output=csv",
+    accumulated:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuViZL5B9A9uZ7sed1x5608ukfr6Inh3gxKD9j3J7oaTZuR0mRG2promp80jIHZ-20WUzLcy-IjYWw/pub?gid=459264564&single=true&output=csv"
+      }
+    },
+    "2025": {
+      sheetUrl: "https://docs.google.com/spreadsheets/d/1219Zza9qNltF_0AQ1DeiHCnPGyFNzHlUuSPREwgWVHo/edit?gid=191106215#gid=191106215",
+      csv: {
+
+    overallFunnel: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTaKmuPUP55I2AKcpS8rTrrYjDDSo1NPpMzwXe7kreLkxp5mpnOuZad3W_AMjWMTcXS8PPjU-pwMQgT/pub?gid=191106215&single=true&output=csv",
+    channel:      "https://docs.google.com/spreadsheets/d/e/2PACX-1vTaKmuPUP55I2AKcpS8rTrrYjDDSo1NPpMzwXe7kreLkxp5mpnOuZad3W_AMjWMTcXS8PPjU-pwMQgT/pub?gid=533974025&single=true&output=csv",
+    email:        "https://docs.google.com/spreadsheets/d/e/2PACX-1vTaKmuPUP55I2AKcpS8rTrrYjDDSo1NPpMzwXe7kreLkxp5mpnOuZad3W_AMjWMTcXS8PPjU-pwMQgT/pub?gid=1861288170&single=true&output=csv",
+    enrollment:   "https://docs.google.com/spreadsheets/d/e/2PACX-1vTaKmuPUP55I2AKcpS8rTrrYjDDSo1NPpMzwXe7kreLkxp5mpnOuZad3W_AMjWMTcXS8PPjU-pwMQgT/pub?gid=0&single=true&output=csv",
+    accumulated:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTaKmuPUP55I2AKcpS8rTrrYjDDSo1NPpMzwXe7kreLkxp5mpnOuZad3W_AMjWMTcXS8PPjU-pwMQgT/pub?gid=459264564&single=true&output=csv"
+      }
+    }
+  };
+
+  let activeYear = "2026";
+  let CSV = DASHBOARDS[activeYear].csv;
+
+
+  // ===== Robust multi-fallback fetch (CORS) =====
+  async function fetchTextWithFallback(url) {
+    const bust = (u) => u + (u.includes("?") ? "&" : "?") + "_ts=" + Date.now();
+
+    const jina =
+      url.startsWith("https://")
+        ? "https://r.jina.ai/https://" + url.slice("https://".length)
+        : url.startsWith("http://")
+          ? "https://r.jina.ai/http://" + url.slice("http://".length)
+          : null;
+
+    const candidates = [
+      { u: bust(url), label: "direct" },
+      { u: bust("https://api.allorigins.win/raw?url=" + encodeURIComponent(url)), label: "allorigins" },
+      { u: bust("https://corsproxy.io/?" + encodeURIComponent(url)), label: "corsproxy" },
+    ];
+    if (jina) candidates.push({ u: bust(jina), label: "jina" });
+
+    let lastErr = null;
+    for (const c of candidates) {
+      try {
+        const res = await fetch(c.u, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        if (!text || text.split(/\r?\n/).length < 2) throw new Error("Empty/invalid response");
+        return { text, source: c.label };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("Failed to fetch from all sources");
+  }
+
+  // ===== DOM helpers =====
+    const el = (id) => document.getElementById(id);
+
+  function setActiveYear(year){
+    activeYear = String(year);
+    if (!DASHBOARDS[activeYear]) activeYear = "2026";
+    CSV = DASHBOARDS[activeYear].csv;
+    const yearSpan = document.getElementById("dashYear");
+    if (yearSpan) yearSpan.textContent = `(${activeYear})`;
+    document.title = `Marketing Performance Dashboard (${activeYear})`;
+    const link = document.getElementById("openSheetLink");
+    if (link) link.href = DASHBOARDS[activeYear].sheetUrl;
+    const sel = document.getElementById("yearSelect");
+    if (sel && sel.value !== activeYear) sel.value = activeYear;
+    // reset filters to last 3 months by default
+    const cf = document.getElementById("channelFilter");
+    const ef = document.getElementById("emailFilter");
+    const cm = document.getElementById("channelMonth");
+    const em = document.getElementById("emailMonth");
+    if (cf) cf.value = "last3";
+    if (ef) ef.value = "last3";
+    if (cm) cm.value = "";
+    if (em) em.value = "";
+  }
+
+  function setStatus(type, text, sourceLabel) {
+    const dot = el("statusDot");
+    const map = { ok: "bg-green-500", mid: "bg-yellow-500", bad: "bg-red-500" };
+    dot.className = "inline-block w-2 h-2 rounded-full mr-2 " + (map[type] || map.mid);
+    el("statusText").textContent = text || "";
+    el("sourceMeta").textContent = sourceLabel ? `• ${sourceLabel}` : "";
+  }
+
+  // ===== Formatting =====
+  function toNumber(v) {
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim();
+    if (!s || s === "-" || s.toLowerCase() === "na" || s.toLowerCase() === "n/a") return null;
+    const cleaned = s.replace(/,/g, "").replace(/\$/g, "");
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function fmtNum(n) {
+    if (!Number.isFinite(n)) return "—";
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(n);
+  }
+
+  function fmtPct(p) {
+    if (!Number.isFinite(p)) return "—";
+    return (p * 100).toFixed(1) + "%";
+  }
+
+  function safeDiv(a, b) {
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) return null;
+    return a / b;
+  }
+
+  // Month ordering
+  const MONTH_ORDER = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function monthIndex(m) {
+    const i = MONTH_ORDER.indexOf(String(m).trim());
+    return i >= 0 ? i : 999;
+  }
+  function sortMonths(arr) {
+    return [...arr].sort((a,b)=> monthIndex(a) - monthIndex(b));
+  }
+
+  // ===== Robust CSV parsing (quoted commas supported) =====
+  function parseCSV(text) {
+    const raw = text.replace(/^\uFEFF/, "").trim();
+    if (!raw) return { headers: [], rows: [] };
+    const lines = raw.split(/\r?\n/).filter(Boolean);
+    const headers = parseCSVLine(lines.shift()).map(h => h.trim());
+
+    const rows = lines.map(line => {
+      const cols = parseCSVLine(line);
+      const obj = {};
+      headers.forEach((h, i) => obj[h] = (cols[i] ?? "").trim());
+      return obj;
+    });
+
+    return { headers, rows };
+  }
+
+  function parseCSVLine(line) {
+    const out = [];
+    let cur = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i+1] === '"') { cur += '"'; i++; }
+        else inQuotes = !inQuotes;
+      } else if (ch === "," && !inQuotes) {
+        out.push(cur); cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+
+  // ===== Chart instances =====
+  let monthlyChart, channelDonut, emailChart, enrollChart;
+
+  // ===== Data holders =====
+  const DATA = { accumulated: null, overall: null, channel: null, email: null, enrollment: null };
+
+  // ===== Executive Summary =====
+  function renderExecutiveSummary() {
+    const rows = DATA.accumulated?.rows || [];
+    const byMetric = {};
+    rows.forEach(r => {
+      const metric = (r["Metric"] || r["metric"] || "").trim();
+      if (!metric) return;
+      byMetric[metric.toLowerCase()] = r;
+    });
+
+    const awareness = toNumber((byMetric["total awareness"] || {}).Total ?? (byMetric["total awareness"] || {}).total);
+    const consideration = toNumber((byMetric["total consideration"] || {}).Total ?? (byMetric["total consideration"] || {}).total);
+    const conversion = toNumber((byMetric["total conversion"] || {}).Total ?? (byMetric["total conversion"] || {}).total);
+
+    const considerationRate = safeDiv(consideration, awareness);
+    const conversionRate = safeDiv(conversion, consideration);
+
+    el("kpiAwareness").textContent = fmtNum(awareness);
+    el("kpiConsideration").textContent = fmtNum(consideration);
+    el("kpiConversion").textContent = fmtNum(conversion);
+
+    el("kpiAwarenessNote").textContent = "100% reach achieved";
+    el("kpiConsiderationNote").textContent = `${fmtPct(considerationRate)} consideration rate`;
+    el("kpiConversionNote").textContent = `${fmtPct(conversionRate)} conversion rate`;
+
+    el("lastUpdated").textContent = `Last updated: ${new Date().toLocaleString()}`;
+  }
+
+  // ===== Monthly funnel =====
+  function renderMonthly() {
+    const rows = DATA.overall?.rows || [];
+    const norm = rows.map(r => ({
+      Month: (r["Month"] || r["month"] || "").trim(),
+      Awareness: toNumber(r["Awareness"] || r["awareness"]),
+      Consideration: toNumber(r["Consideration"] || r["consideration"]),
+      Conversion: toNumber(r["Conversion"] || r["conversion"])
+    })).filter(x => x.Month);
+
+    const months = sortMonths([...new Set(norm.map(x => x.Month))]);
+
+    const aw = months.map(m => norm.find(x => x.Month === m)?.Awareness ?? 0);
+    const co = months.map(m => norm.find(x => x.Month === m)?.Consideration ?? 0);
+    const cv = months.map(m => norm.find(x => x.Month === m)?.Conversion ?? 0);
+
+    const ctx = el("monthlyChart").getContext("2d");
+    if (monthlyChart) monthlyChart.destroy();
+    monthlyChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: months,
+        datasets: [
+          { label: "Awareness", data: aw, backgroundColor: "rgba(59,130,246,0.75)" },
+          { label: "Consideration", data: co, backgroundColor: "rgba(16,185,129,0.75)" },
+          { label: "Conversion", data: cv, backgroundColor: "rgba(251,146,60,0.8)" }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: {
+          y: {
+            type: "logarithmic",
+            grid: { color: "rgba(0,0,0,0.08)" },
+            ticks: {
+              callback: (val) => {
+                const n = Number(val);
+                if ([0.1,1,10,100,1000,10000,100000,1000000,10000000].includes(n)) return fmtNum(n);
+                return "";
+              }
+            }
+          },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+
+    const cards = months.map(m => {
+      const row = norm.find(x => x.Month === m) || {};
+      const rate = safeDiv(row.Conversion ?? 0, row.Consideration ?? 0);
+      const rateText = Number.isFinite(rate) ? fmtPct(rate) : "0%";
+
+      const accent =
+        (row.Conversion ?? 0) > 0 ? "border-green-500" :
+        (row.Consideration ?? 0) > 0 ? "border-blue-500" :
+        "border-red-500";
+
+      return `
+        <div class="border-l-4 ${accent} bg-white border border-gray-200 rounded-lg p-3">
+          <div class="text-lg font-bold text-gray-800">${m} Performance</div>
+          <div class="mt-1 text-gray-700">
+            Awareness: ${fmtNum(row.Awareness)} → Consideration: ${fmtNum(row.Consideration)} → Conversion: ${fmtNum(row.Conversion)}
+          </div>
+          <div class="mt-2 font-semibold ${Number.isFinite(rate) && rate > 0 ? "text-green-600" : (row.Consideration ? "text-blue-600" : "text-red-600")}">
+            Conversion Rate: ${rateText}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    el("monthlyCards").innerHTML = cards || `<div class="text-gray-500">No monthly data found.</div>`;
+  }
+
+  // ===== Filters =====
+  function fillMonthDropdown(selectEl, months) {
+    const opts = months.map(m => `<option value="${m}">${m}</option>`).join("");
+    selectEl.innerHTML = `<option value="">(month)</option>` + opts;
+  }
+
+  function applyMonthFilter(rows, monthField, filterMode, monthValue) {
+    const months = sortMonths([...new Set(rows.map(r => r[monthField]).filter(Boolean))]);
+    if (filterMode === "last3") {
+      const last3 = months.slice(-3);
+      return rows.filter(r => last3.includes(r[monthField]));
+    }
+    if (monthValue) return rows.filter(r => r[monthField] === monthValue);
+    return rows;
+  }
+
+  // ===== Channel =====
+  const CHANNEL_COLORS = {
+    "eDM(IQVIA)": "rgba(34,197,94,0.85)",
+    "Banner(AT)": "rgba(251,191,36,0.9)",
+    "Banner(Programmatic)": "rgba(239,68,68,0.85)",
+    "Banner(Doceree)": "rgba(156,163,175,0.9)",
+    "eDM(Marketo)": "rgba(107,114,128,0.9)"
+  };
+
+  function renderChannel() {
+    const raw = DATA.channel?.rows || [];
+    const norm = raw.map(r => ({
+      Month: (r["Month"] || "").trim(),
+      Channel: (r["Channel"] || "").trim(),
+      Impression: toNumber(r["Impression"] || r["Impressions"]),
+      Click: toNumber(r["Valid Click"] || r["Valid_Click"] || r["Click"] || r["Clicks"]),
+      Conversion: toNumber(r["Conversion"]),
+      Cost: toNumber(r["Cost(USD)"] || r["Cost"])
+    })).filter(x => x.Month && x.Channel);
+
+    const months = sortMonths([...new Set(norm.map(x => x.Month))]);
+    fillMonthDropdown(el("channelMonth"), months);
+
+    const filterMode = el("channelFilter").value;
+    const monthValue = el("channelMonth").value;
+    const filtered = applyMonthFilter(norm, "Month", filterMode, monthValue);
+
+    const agg = {};
+    filtered.forEach(r => {
+      if (!agg[r.Channel]) agg[r.Channel] = { Channel: r.Channel, Impression:0, Click:0, Conversion:0, Cost:0 };
+      agg[r.Channel].Impression += r.Impression || 0;
+      agg[r.Channel].Click += r.Click || 0;
+      agg[r.Channel].Conversion += r.Conversion || 0;
+      agg[r.Channel].Cost += r.Cost || 0;
+    });
+
+    const list = Object.values(agg);
+
+    list.sort((a,b) => {
+      if ((b.Conversion||0) !== (a.Conversion||0)) return (b.Conversion||0) - (a.Conversion||0);
+      const br = safeDiv(b.Conversion, b.Click) || 0;
+      const ar = safeDiv(a.Conversion, a.Click) || 0;
+      return br - ar;
+    });
+
+    const labels = list.map(x => x.Channel);
+    const data = list.map(x => x.Conversion || 0);
+    const bg = labels.map(l => CHANNEL_COLORS[l] || "rgba(99,102,241,0.85)");
+
+    el("channelLegend").innerHTML = labels.map(l => `
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-8 h-3 rounded" style="background:${CHANNEL_COLORS[l] || "rgba(99,102,241,0.85)"}"></span>
+        <span>${l}</span>
+      </div>
+    `).join("");
+
+    const ctx = el("channelDonut").getContext("2d");
+    if (channelDonut) channelDonut.destroy();
+    channelDonut = new Chart(ctx, {
+      type: "doughnut",
+      data: { labels, datasets: [{ data, backgroundColor: bg, borderWidth: 2 }] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "55%",
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    const cards = list.map((x, idx) => {
+      const rate = safeDiv(x.Conversion, x.Click);
+      const rateText = rate === null ? "0%" : fmtPct(rate);
+      const isBest = idx === 0 && (x.Conversion || 0) > 0;
+
+      const style =
+        isBest ? "bg-green-50 border-green-200 text-green-900" :
+        (x.Channel.includes("AT")) ? "bg-yellow-50 border-yellow-200 text-yellow-900" :
+        (x.Channel.includes("Programmatic")) ? "bg-red-50 border-red-200 text-red-900" :
+        (x.Channel.includes("Doceree")) ? "bg-gray-50 border-gray-200 text-gray-900" :
+        "bg-gray-50 border-gray-200 text-gray-900";
+
+      const title = isBest ? `${x.Channel} - Best Performer` : x.Channel;
+
+      return `
+        <div class="border ${style} rounded-lg p-3">
+          <div class="text-lg font-bold">${title}</div>
+          <div class="mt-1 text-sm opacity-90">
+            ${fmtNum(x.Impression)} impressions • ${fmtNum(x.Click)} clicks • ${fmtNum(x.Conversion)} conversions
+          </div>
+          <div class="mt-1 font-semibold">${rateText} conversion rate</div>
+        </div>
+      `;
+    }).join("");
+
+    el("channelCards").innerHTML = cards || `<div class="text-gray-500">No channel data.</div>`;
+  }
+
+  // ===== Email =====
+  function renderEmail() {
+    const raw = DATA.email?.rows || [];
+    const norm = raw.map(r => ({
+      Month: (r["Month"] || "").trim(),
+      Email_Channel: (r["Email_Channel"] || r["Email Channel"] || r["Channel"] || "").trim(),
+      Reach: toNumber(r["Reach"]),
+      Opens: toNumber(r["Impression_Open"] || r["Impression Open"] || r["Open"] || r["Opens"]),
+      Click: toNumber(r["Click"] || r["Clicks"])
+    })).filter(x => x.Month && x.Email_Channel);
+
+    const months = sortMonths([...new Set(norm.map(x => x.Month))]);
+    fillMonthDropdown(el("emailMonth"), months);
+
+    const filterMode = el("emailFilter").value;
+    const monthValue = el("emailMonth").value;
+    const filtered = applyMonthFilter(norm, "Month", filterMode, monthValue);
+
+    filtered.sort((a,b) => {
+      const mi = monthIndex(a.Month) - monthIndex(b.Month);
+      if (mi !== 0) return mi;
+      return a.Email_Channel.localeCompare(b.Email_Channel);
+    });
+
+    const labels = filtered.map(x => `${x.Month} ${x.Email_Channel}`);
+    const reach = filtered.map(x => x.Reach || 0);
+    const opens = filtered.map(x => x.Opens || 0);
+    const clicks = filtered.map(x => x.Click || 0);
+
+    const ctx = el("emailChart").getContext("2d");
+    if (emailChart) emailChart.destroy();
+    emailChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "Reach", data: reach, backgroundColor: "rgba(59,130,246,0.75)" },
+          { label: "Opens", data: opens, backgroundColor: "rgba(16,185,129,0.75)" },
+          { label: "Clicks", data: clicks, backgroundColor: "rgba(251,146,60,0.8)" }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: {
+          y: { grid: { color: "rgba(0,0,0,0.08)" } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+
+    const cards = filtered.map((x, idx) => {
+      const openRate = safeDiv(x.Opens || 0, x.Reach || 0) || 0;
+      const clickRate = safeDiv(x.Click || 0, x.Opens || 0) || 0; // clicks/opens
+
+      const style =
+        idx % 3 === 0 ? "bg-blue-50 border-blue-200 text-blue-900" :
+        idx % 3 === 1 ? "bg-purple-50 border-purple-200 text-purple-900" :
+        "bg-green-50 border-green-200 text-green-900";
+
+      return `
+        <div class="border ${style} rounded-lg p-3">
+          <div class="text-lg font-bold">${x.Month} ${x.Email_Channel}</div>
+          <div class="mt-2 text-sm opacity-90">${fmtNum(x.Reach)} reach → ${fmtNum(x.Opens)} opens → ${fmtNum(x.Click)} clicks</div>
+          <div class="mt-2 flex items-center justify-between flex-wrap gap-2 text-sm font-semibold">
+            <div>Open Rate: ${fmtPct(openRate)}</div>
+            <div>Click Rate: ${fmtPct(clickRate)}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    el("emailCards").innerHTML = cards || `<div class="text-gray-500">No email funnel data.</div>`;
+  }
+
+  // ===== Enrollment =====
+  function renderEnrollment() {
+    const raw = DATA.enrollment?.rows || [];
+    const keys = Object.keys(raw[0] || {});
+    const dateKey = keys.find(k => k.toLowerCase().includes("date")) || "Date";
+    const valKey = keys.find(k => k.toLowerCase().includes("enrol")) || keys[1];
+
+    const rows = raw.map(r => ({
+      Date: (r[dateKey] || "").trim(),
+      Clinics: toNumber(r[valKey])
+    })).filter(x => x.Date && Number.isFinite(x.Clinics));
+
+    if (!rows.length) {
+      el("growthSummary").textContent = "No enrollment rows parsed.";
+      el("enrollBody").innerHTML = `<tr><td class="py-2 px-3" colspan="3">No data.</td></tr>`;
+      return;
+    }
+
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    const growth = safeDiv(last.Clinics - first.Clinics, first.Clinics);
+
+    el("enrollMeta").textContent = `${rows.length} points • ${first.Date} → ${last.Date}`;
+    el("growthSummary").innerHTML = `
+      <div><b>Total Growth:</b> ${growth === null ? "—" : fmtPct(growth)} (${fmtNum(first.Clinics)} → ${fmtNum(last.Clinics)})</div>
+      <div class="mt-1">Net change: <b>${fmtNum(last.Clinics - first.Clinics)}</b> clinics</div>
+    `;
+
+    el("enrollBody").innerHTML = rows.map(r => {
+      const g = safeDiv(r.Clinics - first.Clinics, first.Clinics);
+      return `
+        <tr class="border-t border-gray-100 hover:bg-gray-50">
+          <td class="py-2 px-3">${r.Date}</td>
+          <td class="py-2 px-3 text-right font-semibold text-gray-800">${fmtNum(r.Clinics)}</td>
+          <td class="py-2 px-3 text-right">${g === null ? "—" : fmtPct(g)}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const ctx = el("enrollChart").getContext("2d");
+    if (enrollChart) enrollChart.destroy();
+    enrollChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: rows.map(r => r.Date),
+        datasets: [{
+          label: "Enrolled clinics",
+          data: rows.map(r => r.Clinics),
+          borderColor: "rgba(99,102,241,1)",
+          backgroundColor: "rgba(99,102,241,0.12)",
+          borderWidth: 3,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+          pointHoverRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false } },
+          y: { grid: { color: "rgba(0,0,0,0.08)" } }
+        }
+      }
+    });
+
+    el("enrollLinkText").textContent = CSV.enrollment;
+  }
+
+  // ===== Load all CSVs =====
+  async function loadAll() {
+    try {
+      setStatus("mid", "Loading data…", "");
+      const started = Date.now();
+
+      const wrap = async (name, url) => {
+        try { return await fetchTextWithFallback(url); }
+        catch (e) { throw new Error(`${name} failed: ${e.message}`); }
+      };
+
+      const [acc, overall, channel, email, enrollment] = await Promise.all([
+        wrap("accumulated", CSV.accumulated),
+        wrap("overallFunnel", CSV.overallFunnel),
+        wrap("channel", CSV.channel),
+        wrap("email", CSV.email),
+        wrap("enrollment", CSV.enrollment),
+      ]);
+
+      const sources = [acc, overall, channel, email, enrollment].map(x => x.source);
+      const sourceLabel = [...new Set(sources)].join("+");
+
+      DATA.accumulated = parseCSV(acc.text);
+      DATA.overall = parseCSV(overall.text);
+      DATA.channel = parseCSV(channel.text);
+      DATA.email = parseCSV(email.text);
+      DATA.enrollment = parseCSV(enrollment.text);
+
+      renderExecutiveSummary();
+      renderMonthly();
+
+      // Default = last 3 months (auto)
+      el("channelFilter").value = "last3";
+      el("emailFilter").value = "last3";
+      el("channelMonth").value = "";
+      el("emailMonth").value = "";
+      el("channelMonth").disabled = true;
+      el("emailMonth").disabled = true;
+
+      renderChannel();
+      renderEmail();
+      renderEnrollment();
+
+      const ms = Date.now() - started;
+      setStatus("ok", "Live", `${sourceLabel} • ${ms}ms`);
+    } catch (err) {
+      console.error(err);
+      setStatus("bad", "Failed to load", err.message);
+    }
+  }
+
+  // ===== Bind events =====
+  el("btnRefresh").addEventListener("click", loadAll);
+
+  const yearSelect = document.getElementById("yearSelect");
+  if (yearSelect){
+    yearSelect.addEventListener("change", (e) => {
+      setActiveYear(e.target.value);
+      loadAll();
+    });
+  }
+
+  el("channelFilter").addEventListener("change", () => {
+    const mode = el("channelFilter").value;
+    el("channelMonth").disabled = (mode === "last3");
+    if (mode !== "all") el("channelMonth").value = "";
+    renderChannel();
+  });
+  el("channelMonth").addEventListener("change", () => {
+    if (el("channelMonth").value) el("channelFilter").value = "all";
+    renderChannel();
+  });
+
+  el("emailFilter").addEventListener("change", () => {
+    const mode = el("emailFilter").value;
+    el("emailMonth").disabled = (mode === "last3");
+    if (mode !== "all") el("emailMonth").value = "";
+    renderEmail();
+  });
+  el("emailMonth").addEventListener("change", () => {
+    if (el("emailMonth").value) el("emailFilter").value = "all";
+    renderEmail();
+  });
+
+  // Footer date
+  el("currentDate").textContent = new Date().toLocaleString();
+
+  // Initial load
+  setActiveYear(document.getElementById("yearSelect")?.value || "2026");
+  loadAll();
+</script>
+</body>
+</html>
